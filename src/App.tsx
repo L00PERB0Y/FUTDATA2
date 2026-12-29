@@ -20,15 +20,15 @@ async function fetchGeminiWithBackoff(url, payload, maxRetries = 3) {
         body: JSON.stringify(payload)
       });
       if (!response.ok) {
-        if (response.status === 429 || response.status >= 500) {
-          throw new Error(`HTTP ${response.status}`);
-        }
         const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error?.message || `Error HTTP ${response.status}`);
+        const message = errData.error?.message || `Error HTTP ${response.status}`;
+        const quotaExhausted = errData.error?.status === 'RESOURCE_EXHAUSTED' && /quota/i.test(message);
+        const retryable = !quotaExhausted && (response.status === 429 || response.status >= 500);
+        throw Object.assign(new Error(message), { retryable });
       }
       return await response.json();
     } catch (error) {
-      if (i === maxRetries - 1) throw error;
+      if (i === maxRetries - 1 || error?.retryable === false) throw error;
       await new Promise(resolve => setTimeout(resolve, delay));
       delay *= 2;
     }
@@ -322,8 +322,7 @@ export default function App() {
     setDismissedCards({});
     setCustomMarketResults([]);
 
-    const apiKey = ""; // Canvas provee la clave automáticamente en tiempo de ejecución
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+    const apiUrl = "/api/gemini";
 
     try {
       // PASO 1: Recopilación en tiempo real con Google Search Grounding
@@ -613,8 +612,7 @@ export default function App() {
     setSearchingPlayer(true);
     setPlayerSearchError(null);
 
-    const apiKey = "";
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+    const apiUrl = "/api/gemini";
 
     try {
       const searchPayload = {
@@ -723,8 +721,7 @@ export default function App() {
     setSearchingMarket(true);
     setCustomMarketError(null);
 
-    const apiKey = "";
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+    const apiUrl = "/api/gemini";
 
     try {
       const schema = {
